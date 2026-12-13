@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 386" width="1120" height="386" role="img" aria-labelledby="title desc">
+<title id="title">一个人，也能组织一支 AI 研发团队。</title>
+<desc id="desc">主对话从产品目标拆解任务，组织两个模块的开发和独立审查，根据验收结果返修。</desc>
+<defs>
+<linearGradient id="night" x1="0" y1="0" x2="1" y2="0.7"><stop stop-color="#0b162b"/><stop offset=".55" stop-color="#131736"/><stop offset="1" stop-color="#081b26"/></linearGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1" fill="#8daff3" opacity=".14"/></pattern>
+<linearGradient id="route"><stop stop-color="#56baff"/><stop offset=".49" stop-color="#af90fa"/><stop offset="1" stop-color="#59dcc2"/></linearGradient>
+</defs>
+<rect width="1120" height="386" rx="24" fill="url(#night)"/>
+<rect width="1120" height="386" rx="24" fill="url(#dots)"/>
+<g font-family="Inter,Segoe UI,Arial,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,sans-serif">
+<text x="46" y="63" fill="#f8faff" font-size="38" font-weight="700">一个人，也能组织一支 AI 研发团队。</text>
+<text x="1073" y="55" text-anchor="end" fill="#9bc5f3" font-size="17" letter-spacing="2" font-weight="600">CODEX  /  v0.2</text>
+<path d="M46 91H1074" stroke="url(#route)" opacity=".43" stroke-width="1.5"/>
+<g fill="none" stroke="url(#route)" stroke-width="2.4" stroke-linejoin="round">
+<path d="M164 193H301M399 193H528M430 193C479 193 460 125 506 125H528M430 193C479 193 460 261 506 261H528M810 125H828C875 125 857 193 901 193H929M810 193H930M810 261H828C875 261 857 193 901 193"/>
+</g>
+<path fill="#67baff" d="M295 187l11 6-11 6z"/>
+<path fill="#baa9ff" d="M519 119l11 6-11 6zM519 187l11 6-11 6zM519 255l11 6-11 6z"/>
+<path fill="#60debd" d="M924 187l11 6-11 6z"/>
+<g transform="translate(118 193)" text-anchor="middle">
+<circle r="54" fill="#73bcff" opacity=".045"/><circle r="44" fill="#121d36" stroke="#73bcff" stroke-width="2"/>
+<g fill="none" stroke="#73bcff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cy="-9" r="10"/><path d="M-19 18c0-19 38-19 38 0"/></g>
+<text y="83" fill="#f4f7ff" font-size="25" font-weight="700">你</text>
+<text y="113" fill="#b8c8e4" font-size="19">目标与关键决策</text></g>
+<g transform="translate(353 193)" text-anchor="middle">
+<circle r="54" fill="#a898ff" opacity=".045"/><circle r="44" fill="#121d36" stroke="#a898ff" stroke-width="2"/>
+<g fill="none" stroke="#a898ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M0-23l21 12v22L0 23l-21-12v-22zM-21-11L0 1l21-12M0 1v22"/></g>
+<text y="83" fill="#f4f7ff" font-size="25" font-weight="700">主 Agent</text>
+<text y="113" fill="#b8c8e4" font-size="19">拆分任务、协调进度</text></g>
+<g transform="translate(530 97)">
+<rect width="280" height="56" rx="13" fill="#1d2346" stroke="#544c93" stroke-width="1.4"/>
+<g fill="none" stroke="#baacff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(32 28)">
+<path d="M-6 -8l-8 8 8 8M6 -8l8 8-8 8M3 -13l-6 26"/></g>
+<text x="61" y="36" font-size="22" font-weight="600" fill="#f3f1ff">业务模块 A</text></g><g transform="translate(530 165)">
+<rect width="280" height="56" rx="13" fill="#1d2346" stroke="#544c93" stroke-width="1.4"/>
+<g fill="none" stroke="#baacff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(32 28)">
+<rect x="-13" y="-12" width="26" height="10" rx="3"/><rect x="-13" y="3" width="26" height="10" rx="3"/><path d="M-7 -7h2M-7 8h2"/></g>
+<text x="61" y="36" font-size="22" font-weight="600" fill="#f3f1ff">业务模块 B</text></g><g transform="translate(530 233)">
+<rect width="280" height="56" rx="13" fill="#192844" stroke="#41698c" stroke-width="1.4"/>
+<g fill="none" stroke="#77dcfc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(32 28)">
+<circle cx="-2" cy="-2" r="11"/><path d="M6 6l8 8M-7 -2l4 4 7-8"/></g>
+<text x="61" y="36" font-size="22" font-weight="600" fill="#f3f1ff">独立审查</text></g>
+<g transform="translate(979 193)" text-anchor="middle">
+<circle r="54" fill="#66edcf" opacity=".045"/><circle r="44" fill="#121d36" stroke="#66edcf" stroke-width="2"/>
+<g fill="none" stroke="#66edcf" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M-19 0l13 13 25-27" stroke-width="5"/></g>
+<text y="83" fill="#f4f7ff" font-size="25" font-weight="700">验收交付</text>
+<text y="113" fill="#b8c8e4" font-size="19">可运行版本与证据</text></g>
+<path d="M977 320v8q0 18-19 18H376q-23 0-23-17v-7" fill="none" stroke="#88a7d3" stroke-dasharray="6 7" stroke-width="2"/>
+<path d="M346 326l7-12 7 12" fill="#88a7d3"/>
+<rect x="520" y="324" width="300" height="42" rx="19" fill="#151f39"/>
+<text x="670" y="352" font-size="18" text-anchor="middle" fill="#c9d8fa">发现缺陷，交回原任务修复</text>
+</g></svg>
