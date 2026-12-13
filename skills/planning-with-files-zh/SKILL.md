@@ -22,12 +22,24 @@ metadata:
 
 ## 第一步：恢复上下文
 
+**Codex 分工**：仅主对话维护项目共享台账。模块执行者只交付分配范围内的成果与证据。接续时以当前计划、唯一快照、实际工作区差异、在途任务和回执为准，用户主动发起后再继续。不得凭旧记录扩大授权或重放未决写入。
+
 **在做任何事之前**，检查规划文件是否存在并读取它们：
 
 1. 如果 `.claude/task_plan.md` 存在，立即读取 `.claude/task_plan.md`、`.claude/progress.md` 和 `.claude/findings.md`。
 2. 然后检查上一个会话是否有未同步的上下文：
 
-将当前 `SKILL.md` 所在目录记为 `SKILL_DIR`，运行：
+将当前 `SKILL.md` 所在目录记为 `SKILL_DIR`。Codex 在接续历史且要核实未同步线索时运行以下命令。现场足够、无历史或用户限定只用项目文件时，不扫描会话。
+
+```text
+python "<SKILL_DIR>/scripts/session-catchup.py" "<项目根目录>" --runtime codex
+```
+
+Codex 使用 `--runtime codex`，尤其当两个宿主共用同一份安装时。依次使用 `CODEX_SESSIONS_DIR`、`CODEX_HOME` 下的 `sessions/`、默认的 `~/.codex/sessions/`，仅选择一处来源。
+
+脚本仅提供上一个同项目主会话的定位及计数，只识别可核实的结构化补丁。扫描为空或提示未核实都不能证明已同步。先核对项目文件与实际差异（含未跟踪文件），只补确有依据的缺口。
+
+其他宿主继续使用原命令：
 
 ```text
 python <SKILL_DIR>/scripts/session-catchup.py <项目根目录>
@@ -35,7 +47,7 @@ python <SKILL_DIR>/scripts/session-catchup.py <项目根目录>
 
 不要假设 Skill 安装在 `.codex/skills`、`.claude/skills` 或插件缓存中的固定位置。
 
-如果恢复报告显示有未同步的上下文：
+恢复报告仅作线索。若有未同步内容，先对照实际产物、工作区（含未跟踪文件）、未结动作和有效授权，再按以下步骤处理：
 1. 运行 `git diff --stat` 查看实际代码变更
 2. 读取当前规划文件
 3. 根据恢复报告和 git diff 更新规划文件
@@ -155,6 +167,9 @@ python <SKILL_DIR>/scripts/session-catchup.py <项目根目录>
 ```
 
 ### 6. 永远不要重复失败
+
+Codex 下本节与下方“三次失败协议”仅针对同一台账操作连续失败。工程构建、测试和修复由当前研发流程管理。已有新证据、授权及预算时继续，连续无进展先换方法。预算耗尽、需要新决定或无安全路径时只暂停受影响的范围。禁止原样盲重试或换人重置预算。
+
 ```
 if 操作失败:
     下一步操作 != 同样的操作
@@ -185,7 +200,7 @@ if 操作失败:
   → 搜索解决方案
   → 考虑更新计划
 
-3次失败后：向用户求助
+3次失败后：向用户求助（Codex 仅限同一台账操作，不统计工程失败）
   → 说明你尝试了什么
   → 分享具体错误
   → 请求指导
@@ -243,7 +258,7 @@ if 操作失败:
 - `scripts/init-session.ps1` / `scripts/init-session.sh` — 从模板初始化 `.claude/` 规划文件
 - `scripts/check-complete.ps1` / `scripts/check-complete.sh` — 报告当前未完成任务和阻塞状态
 - `scripts/check_ledgers.py` — 验证当前计划与进度快照契约
-- `scripts/session-catchup.py` — 从上一个 Codex 或 Claude 会话恢复上下文
+- `scripts/session-catchup.py` — Codex 用 `--runtime codex` 定位上一个主会话线索，Claude 沿用原会话恢复方式
 
 ## 安全边界
 

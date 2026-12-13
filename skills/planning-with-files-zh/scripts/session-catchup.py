@@ -5,14 +5,15 @@ planning-with-files 会话恢复脚本
 分析上一个会话，查找在最后一次规划文件更新后未同步的上下文。
 设计为在 SessionStart 时运行。
 
-用法：python3 session-catchup.py [项目路径]
+用法：python3 session-catchup.py [项目路径] [--runtime codex|claude]
 """
 
+import argparse
 import json
-import sys
 import os
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+from uuid import UUID
 
 try:
     import orjson
@@ -119,62 +120,38 @@ def read_codex_meta(session_file: Path) -> Optional[Dict[str, Any]]:
     return None
 
 
-def codex_meta_cwd(meta: Dict[str, Any]) -> Optional[str]:
-    cwd = meta.get('cwd')
-    return cwd if isinstance(cwd, str) else None
-
-
-def find_current_codex_session(sessions: List[Path]) -> Optional[Path]:
-    thread_id = os.getenv('CODEX_THREAD_ID', '').strip()
-    if not thread_id:
+def codex_thread_id(value: Any) -> Optional[UUID]:
+    if not isinstance(value, str):
         return None
+    try:
+        thread_id = UUID(value)
+    except ValueError:
+        return None
+    return thread_id if str(thread_id) == value.lower() else None
 
+
+def previous_codex_session(project_path: str, current: UUID) -> Optional[Path]:
+    codex_home = Path(os.getenv('CODEX_HOME') or '~/.codex').expanduser()
+    sessions_dir = Path(os.getenv('CODEX_SESSIONS_DIR') or codex_home / 'sessions').expanduser()
+    project = Path(normalize_for_compare(project_path))
+    sessions = sorted(sessions_dir.rglob('rollout-*.jsonl'), key=safe_stat_mtime, reverse=True)
     for session in sessions:
-        if thread_id in session.name:
+        meta = read_codex_meta(session)
+        if not meta:
+            continue
+        thread_id = codex_thread_id(meta.get('id'))
+        if not thread_id or thread_id == current:
+            continue
+        source = meta.get('source')
+        if not isinstance(source, str) or not source.strip() or source.lower() == 'subagent':
+            continue
+        cwd = meta.get('cwd')
+        if not isinstance(cwd, str) or not Path(cwd).is_absolute():
+            continue
+        # 即使会话很短、没有规划更新，也不能用更早的会话代替它。
+        if Path(normalize_for_compare(cwd)) == project:
             return session
     return None
-
-
-def is_codex_project_session(session: Path, project_cmp: str) -> bool:
-    if not is_substantial_session(session):
-        return False
-
-    meta = read_codex_meta(session)
-    if not meta:
-        return False
-    source = meta.get('source')
-    if isinstance(source, dict) and 'subagent' in source:
-        return False
-    cwd = codex_meta_cwd(meta)
-    return bool(cwd and normalize_for_compare(cwd) == project_cmp)
-
-
-def get_codex_sessions(project_path: str) -> Iterable[Path]:
-    sessions_dir = Path(os.path.expanduser(os.getenv('CODEX_SESSIONS_DIR', '~/.codex/sessions')))
-    if not sessions_dir.exists():
-        return
-
-    project_cmp = normalize_for_compare(project_path)
-    sessions = sorted(sessions_dir.rglob('rollout-*.jsonl'), key=safe_stat_mtime, reverse=True)
-    current = find_current_codex_session(sessions)
-    if current and is_codex_project_session(current, project_cmp):
-        yield current
-
-    for session in sessions:
-        if session == current:
-            continue
-        if is_codex_project_session(session, project_cmp):
-            yield session
-
-
-def get_session_candidates(project_path: str) -> Tuple[str, Iterable[Path]]:
-    if '/.codex/' in Path(__file__).resolve().as_posix().lower():
-        return 'codex', get_codex_sessions(project_path)
-
-    claude_project_dir = get_claude_project_dir(project_path)
-    if claude_project_dir.exists():
-        return 'claude', get_sessions_sorted(claude_project_dir)
-    return 'claude', []
 
 
 def parse_session_messages(session_file: Path) -> List[Dict[str, Any]]:
@@ -199,23 +176,21 @@ def planning_file_from_path(path_value: Any) -> Optional[str]:
     return None
 
 
-def planning_file_from_paths(paths: Iterable[Any]) -> Optional[str]:
-    matches = {pf for path in paths if (pf := planning_file_from_path(path))}
-    for pf in PLANNING_FILES:
-        if pf in matches:
-            return pf
-    return None
-
-
-def codex_planning_update(payload: Dict[str, Any]) -> Optional[str]:
+def codex_planning_update(payload: Dict[str, Any], project: Path) -> Optional[str]:
     """Use Codex's structured apply_patch result instead of parsing tool text."""
     if payload.get('type') != 'patch_apply_end' or payload.get('success') is not True:
         return None
     changes = payload.get('changes')
-    return planning_file_from_paths(changes.keys()) if isinstance(changes, dict) else None
+    if not isinstance(changes, dict):
+        return None
+    # 绝对路径和相对路径都必须指向本项目根目录下的规划文件。
+    paths = {Path(os.path.normpath(project / path.replace('\\', '/'))) for path in changes}
+    return next((pf for pf in PLANNING_FILES if project / pf in paths), None)
 
 
-def find_last_planning_update(messages: List[Dict[str, Any]]) -> Tuple[int, Optional[str]]:
+def find_last_planning_update(
+    messages: List[Dict[str, Any]], codex_project: Optional[Path] = None
+) -> Tuple[int, Optional[str]]:
     """
     Find the last time a planning file was written/edited.
     Returns (line_number, filename) or (-1, None) if not found.
@@ -229,7 +204,14 @@ def find_last_planning_update(messages: List[Dict[str, Any]]) -> Tuple[int, Opti
             continue
         msg_type = msg.get('type')
 
-        if msg_type == 'assistant':
+        if codex_project is not None:
+            payload = msg.get('payload')
+            if msg_type == 'event_msg' and isinstance(payload, dict):
+                planning_file = codex_planning_update(payload, codex_project)
+                if planning_file:
+                    last_update_line = line_num
+                    last_update_file = planning_file
+        elif msg_type == 'assistant':
             content = msg.get('message', {}).get('content', [])
             if isinstance(content, list):
                 for item in content:
@@ -244,14 +226,6 @@ def find_last_planning_update(messages: List[Dict[str, Any]]) -> Tuple[int, Opti
                             if planning_file:
                                 last_update_line = line_num
                                 last_update_file = planning_file
-
-        elif msg_type == 'event_msg':
-            payload = msg.get('payload')
-            if isinstance(payload, dict):
-                planning_file = codex_planning_update(payload)
-                if planning_file:
-                    last_update_line = line_num
-                    last_update_file = planning_file
 
     return last_update_line, last_update_file
 
@@ -268,24 +242,41 @@ def text_content(content: Any) -> str:
     )
 
 
-def parse_codex_tool_args(payload: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
-    raw_args = payload.get('arguments', payload.get('input', ''))
-    if isinstance(raw_args, dict):
-        return raw_args, json.dumps(raw_args, ensure_ascii=True)
-    if not isinstance(raw_args, str):
-        return {}, ''
-    decoded = json_loads(raw_args)
-    return (decoded, raw_args) if isinstance(decoded, dict) else ({}, raw_args)
+def report_codex_catchup(project_path: str) -> None:
+    current = codex_thread_id(os.getenv('CODEX_THREAD_ID', '').strip())
+    if current is None:
+        print('[planning-with-files] Codex 未核实，缺少完整的当前会话 ID')
+        return
+    session = previous_codex_session(project_path, current)
+    if not session:
+        print('[planning-with-files] Codex 未核实，未找到同项目的上一主会话')
+        return
 
+    print(f'[planning-with-files] Codex 上一主会话：{session.stem}')
+    try:
+        messages = parse_session_messages(session)
+    except OSError:
+        print('未核实，无法读取会话')
+        return
+    line, filename = find_last_planning_update(messages, Path(normalize_for_compare(project_path)))
+    if line < 0:
+        print('未核实，未找到本项目规划文件的成功更新记录')
+        return
 
-def summarize_codex_tool(payload: Dict[str, Any]) -> str:
-    tool_name = payload.get('name', 'tool')
-    tool_args, raw_args = parse_codex_tool_args(payload)
-    if tool_name == 'exec_command':
-        command = tool_args.get('cmd', raw_args)
-        if isinstance(command, str):
-            return f"exec_command: {command[:80]}"
-    return str(tool_name)
+    # 恢复线索只提供定位与计数，不回放历史消息或命令。
+    message_count = tool_count = 0
+    for msg in messages:
+        if msg['_line_num'] <= line or msg.get('type') != 'response_item':
+            continue
+        payload = msg.get('payload')
+        if not isinstance(payload, dict):
+            continue
+        if payload.get('type') == 'message' and payload.get('role') in ('user', 'assistant'):
+            message_count += 1
+        elif payload.get('type') in ('function_call', 'custom_tool_call'):
+            tool_count += 1
+    print(f'最后规划更新：{filename}（JSONL 第 {line + 1} 行）')
+    print(f'更新后消息：{message_count}，工具调用：{tool_count}')
 
 
 def extract_messages_after(messages: List[Dict[str, Any]], after_line: int) -> List[Dict[str, Any]]:
@@ -338,57 +329,37 @@ def extract_messages_after(messages: List[Dict[str, Any]], after_line: int) -> L
                     'line': line_num
                 })
 
-        elif msg_type == 'response_item':
-            payload = msg.get('payload')
-            if not isinstance(payload, dict):
-                continue
-
-            payload_type = payload.get('type')
-            if payload_type == 'message':
-                role = payload.get('role')
-                if role not in ('user', 'assistant'):
-                    continue
-                content = text_content(payload.get('content'))
-                if role == 'user':
-                    if content.startswith(('<local-command', '<command-', '<task-notification')):
-                        continue
-                    if len(content) > 20:
-                        result.append({'role': 'user', 'content': content, 'line': line_num})
-                elif content:
-                    result.append({
-                        'role': 'assistant',
-                        'content': content[:600],
-                        'tools': [],
-                        'line': line_num
-                    })
-            elif payload_type in ('function_call', 'custom_tool_call'):
-                result.append({
-                    'role': 'assistant',
-                    'content': '',
-                    'tools': [summarize_codex_tool(payload)],
-                    'line': line_num
-                })
-
     return result
 
 
 def main():
-    project_path = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('project_path', nargs='?', default=os.getcwd())
+    # 两个宿主的安装目录可能链接到同一位置，必须保留调用时的逻辑路径。
+    entry = Path(__file__).absolute()
+    codex_home = Path(os.getenv('CODEX_HOME') or '~/.codex').expanduser().absolute()
+    is_codex = '/.codex/' in entry.as_posix().lower() or codex_home / 'skills' in entry.parents
+    parser.add_argument('--runtime', choices=('codex', 'claude'), default='codex' if is_codex else 'claude')
+    args = parser.parse_args()
+    project_path = args.project_path
 
     # Check if planning files exist (indicates active task)
     has_planning_files = any(
         Path(project_path, f).exists() for f in PLANNING_FILES
     )
     if not has_planning_files:
-        # No planning files in this project; skip catchup to avoid noise.
+        if args.runtime == 'codex':
+            print('[planning-with-files] Codex 未核实，未找到项目规划文件')
         return
 
-    runtime_name, sessions = get_session_candidates(project_path)
+    if args.runtime == 'codex':
+        report_codex_catchup(project_path)
+        return
 
     # Find a substantial previous session
     target_session = None
-    for session in sessions:
-        if runtime_name == 'claude' and not is_substantial_session(session):
+    for session in get_sessions_sorted(get_claude_project_dir(project_path)):
+        if not is_substantial_session(session):
             continue
         target_session = session
         break
@@ -412,19 +383,18 @@ def main():
     # Output catchup report
     print("\n[planning-with-files] 检测到会话恢复")
     print(f"上一个会话：{target_session.stem}")
-    print(f"运行环境：{runtime_name}")
+    print("运行环境：claude")
 
     print(f"最后规划更新：{last_update_file} at message #{last_update_line}")
     print(f"未同步消息：{len(messages_after)}")
 
     print("\n--- 未同步的上下文 ---")
-    assistant_label = 'CODEX' if runtime_name == 'codex' else 'CLAUDE'
     for msg in messages_after[-15:]:
         if msg['role'] == 'user':
             print(f"用户：{msg['content'][:300]}")
         else:
             if msg.get('content'):
-                print(f"{assistant_label}: {msg['content'][:300]}")
+                print(f"CLAUDE: {msg['content'][:300]}")
             if msg.get('tools'):
                 print(f"  工具：{', '.join(msg['tools'][:4])}")
 

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>订单列表</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: clamp(24px, 12vh, 128px) 16px;
+      background: #f3f6f6;
+      color: #172e35;
+      font: 15px/1.5 system-ui, "Microsoft YaHei", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main { max-width: 580px; margin: auto; }
+    header, h1, label, footer, nav { display: flex; align-items: center; gap: 10px; }
+    header, footer { justify-content: space-between; flex-wrap: wrap; }
+    header { margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 24px; }
+    svg { color: #08766b; }
+    label, footer, thead { font-size: 14px; color: #53666d; }
+    select, button {
+      font: inherit;
+      color: #213d43;
+      background: white;
+      border: 1px solid #cdd9dc;
+      border-radius: 9px;
+      padding: 0 12px;
+      min-height: 40px;
+      cursor: pointer;
+    }
+    select:hover, button:enabled:hover { border-color: #08766b; background: #effaf7; }
+    :focus-visible { outline: 3px solid #08766b; outline-offset: 2px; }
+    button:disabled { color: #879699; background: #f5f7f7; border-color: #e4eaea; cursor: default; }
+    section {
+      --gutter: clamp(16px, 4vw, 26px);
+      overflow: hidden;
+      background: white;
+      border: 1px solid #dfe7e7;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px #14343908;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 18px var(--gutter); border-bottom: 1px solid #e5ebec; text-align: left; }
+    thead th { background: #f9fbfb; font-weight: 500; padding-block: 13px; }
+    tr > :last-child { text-align: right; }
+    tbody th::before { content: "#"; margin-right: 4px; color: #8a9ca2; font-weight: 400; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .badge::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+    .paid { background: #dff6ed; color: #07654d; }
+    .unpaid { background: #fff1d8; color: #945000; }
+    footer { padding: 16px var(--gutter); }
+    strong { color: #172e35; }
+    @media (max-width: 420px) {
+      header, footer { gap: 14px; }
+      label, nav { width: 100%; justify-content: space-between; }
+      select { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h4"/>
+        </svg>
+        订单列表
+      </h1>
+      <label for="status">支付状态
+        <select id="status">
+          <option value="all" selected>全部状态</option>
+          <option value="paid">已支付</option>
+          <option value="unpaid">未支付</option>
+        </select>
+      </label>
+    </header>
+    <section aria-label="查询结果">
+      <table aria-label="订单">
+        <thead>
+          <tr><th scope="col">订单编号</th><th scope="col">支付状态</th></tr>
+        </thead>
+        <tbody id="orders"></tbody>
+      </table>
+      <footer>
+        <span aria-live="polite">共 <strong id="total"></strong> 笔订单</span>
+        <nav aria-label="订单翻页">
+          <button type="button" id="prev" disabled>上一页</button>
+          <span aria-live="polite">第 <strong id="page"></strong> 页</span>
+          <button type="button" id="next" disabled>下一页</button>
+        </nav>
+      </footer>
+    </section>
+  </main>
+  <script src="./orders.js"></script>
+  <script>
+    (() => {
+      const rows = [
+        { id: '01', status: 'paid' },
+        { id: '02', status: 'unpaid' },
+        { id: '03', status: 'paid' },
+        { id: '04', status: 'unpaid' },
+        { id: '05', status: 'paid' }
+      ];
+      const statusById = new Map(rows.map(row => [row.id, row.status]));
+      const filter = document.getElementById('status');
+      const orders = document.getElementById('orders');
+      const total = document.getElementById('total');
+      const page = document.getElementById('page');
+      const prev = document.getElementById('prev');
+      const next = document.getElementById('next');
+      let currentPage = 1;
+
+      function orderRow(id) {
+        const row = document.createElement('tr');
+        row.dataset.id = id;
+        const number = document.createElement('th');
+        number.scope = 'row';
+        number.textContent = id;
+        row.append(number);
+        const status = statusById.get(id);
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + status;
+        badge.textContent = status === 'paid' ? '已支付' : '未支付';
+        row.insertCell().append(badge);
+        return row;
+      }
+
+      function render() {
+        const result = globalThis.OrderDemo.list(rows, filter.value, currentPage);
+        orders.replaceChildren(...result.ids.map(orderRow));
+        total.textContent = result.total;
+        page.textContent = currentPage;
+        prev.disabled = currentPage === 1;
+        next.disabled = currentPage * 2 >= result.total;
+      }
+
+      filter.addEventListener('change', () => { currentPage = 1; render(); });
+      prev.addEventListener('click', () => { currentPage -= 1; render(); });
+      next.addEventListener('click', () => { currentPage += 1; render(); });
+      render();
+    })();
+  </script>
+</body>
+</html>
