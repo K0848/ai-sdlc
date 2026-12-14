@@ -10,7 +10,7 @@ AI SDLC is a Codex skill for solo developers. You decide what to build and which
 
 [Try it](#try) · [Install](#install) · [Architecture](docs/ARCHITECTURE.md) · [Technical spec](docs/SPEC.md) · [Validation](docs/VALIDATION.md)
 
-![One developer coordinates two workstreams, independent review, and verified delivery through a lead agent](docs/assets/workflow-en.svg)
+![A solo developer leads an AI team across product, architecture and engineering to deliver verifiable, maintainable software](docs/assets/concept-en.svg)
 
 ## Eight scenarios passed. Independent review still found two defects.
 
@@ -45,6 +45,8 @@ useful experiment. Don't write code yet.
 ```
 
 ## Who decides what?
+
+![One developer coordinates two workstreams, independent review, and verified delivery through a lead agent](docs/assets/workflow-en.svg)
 
 | When | You | The workflow |
 |---|---|---|

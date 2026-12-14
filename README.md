@@ -10,7 +10,7 @@ AI SDLC 是为独立开发者设计的 Codex Skill。你决定产品值得做什
 
 [立即试用](#try) · [安装](#install) · [系统架构](docs/ARCHITECTURE.md) · [技术规格](docs/SPEC.md) · [验证报告](docs/VALIDATION.md)
 
-![AI SDLC 协作架构：个人开发者决定目标，主 Agent 协调模块研发和独立审查，按验收结果返修](docs/assets/workflow-zh.svg)
+![个人开发者决定目标与取舍，通过 AI SDLC 组织产品思考、架构设计和工程研发，协同多个 Agent 交付可验证、可维护的软件](docs/assets/concept-zh.svg)
 
 ## 8 个测试分支都过了，独立审查又找到了 2 个缺陷
 
@@ -45,6 +45,8 @@ $ai-sdlc 我想给导出任务加一个“AI 批量重试”按钮。
 ```
 
 ## 你决定方向，Agent 怎样把工作接下去？
+
+![AI SDLC 协作架构：个人开发者决定目标，主 Agent 协调模块研发和独立审查，按验收结果返修](docs/assets/workflow-zh.svg)
 
 | 关键时刻 | 你负责 | AI SDLC 组织的工作 |
 |---|---|---|
